@@ -9,7 +9,6 @@ from marvin_integration_sdk.ai import AIProviderPlugin
 from .provider import OllamaProvider
 
 __all__ = ["OllamaProvider", "plugin"]
-__version__ = "0.1.0"
 
 plugin = AIProviderPlugin(
     slug="ollama", name="Ollama", provider=OllamaProvider, description="Models served by your own Ollama (chat, tools, embeddings, pulls)."
