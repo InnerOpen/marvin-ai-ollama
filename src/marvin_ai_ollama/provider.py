@@ -110,8 +110,9 @@ class OllamaProvider(AIProvider):
             payload["format"] = fmt
         if tools:
             payload["tools"] = tools
-        if options.temperature is not None:
-            payload.setdefault("options", {})["temperature"] = options.temperature
+        sampling = {"temperature": options.temperature, "num_predict": options.max_tokens, "top_p": options.top_p}
+        if configured := {k: v for k, v in sampling.items() if v is not None}:
+            payload["options"] = configured
         resp = self._http.post(f"{self._base_url}/api/chat", json=payload, timeout=120)
         if resp.status_code >= 400:
             raise self._error(resp, model, bool(tools))

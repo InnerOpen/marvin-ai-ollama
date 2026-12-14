@@ -154,3 +154,13 @@ def test_an_operation_whose_answer_is_not_json_fails(provider, server):
     server.reply_text("Sure! Here you go.")
     with pytest.raises(ValueError):
         provider.execute_operation([Message("user", "Sum up.")], "m", {"type": "object"})
+
+
+def test_the_output_token_budget_and_top_p_reach_ollama(provider, server):
+    server.reply_text("done")
+    provider.complete([Message("user", "hi")], "m", CompletionOptions(max_tokens=200, top_p=0.9))
+    assert server.last_json()["options"] == {"num_predict": 200, "top_p": 0.9}
+
+    server.reply_text("done")
+    provider.complete([Message("user", "hi")], "m", CompletionOptions())
+    assert "options" not in server.last_json()
