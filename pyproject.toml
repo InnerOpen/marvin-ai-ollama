@@ -17,8 +17,7 @@ dev = ["pytest>=8", "ruff>=0.11"]
 [project.urls]
 Repository = "https://github.com/InnerOpen/marvin-ai-ollama"
 
-# The seam that makes the plugin discoverable: Marvin scans this group at startup. The slug replaces core's
-# built-in provider of the same name.
+# The seam that makes the plugin discoverable: Marvin scans this group at startup.
 [project.entry-points."marvin.ai_providers"]
 ollama = "marvin_ai_ollama:plugin"
 

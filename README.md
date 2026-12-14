@@ -12,20 +12,14 @@ models you host yourself.
 
 ## Install
 
-Marvin installs site-wide plugins at pod start from the chart's `plugins.packages` list. Only a
-platform admin installs plugins; every workspace can then pick the provider in **Settings → AI**.
+This plugin is baked into the Marvin backend image (the `plugins` group in Marvin's `pyproject.toml`, pinned
+to a release tag), so there is nothing to install. Only a platform admin changes what the image holds; every
+workspace can then pick the provider in **Settings → AI**. To change the version, move the pin in Marvin.
+An entry in the chart's `plugins.packages` for a package the image already has is dropped in favour of the
+image's copy.
 
-```yaml
-plugins:
-  packages:
-    - https://github.com/InnerOpen/marvin-integration-sdk/archive/refs/heads/develop.tar.gz
-    - https://github.com/InnerOpen/marvin-ai-ollama/archive/refs/heads/main.tar.gz
-```
-
-Requires Marvin with the AI provider contract (`marvin-integration-sdk` 0.8+). Marvin core still has a
-built-in `ollama` provider; once this plugin is installed it **replaces** it (the log says `AI provider
-plugin 'ollama' replaces core's built-in 'ollama'`) and reads the same settings, so nothing else
-changes. **Admin → Plugins** lists `marvin-ai-ollama` with kind *AI provider*.
+It registers in the `marvin.ai_providers` entry-point group under the slug `ollama`. Marvin core ships no AI
+provider of its own. **Admin → Plugins** lists `marvin-ai-ollama` with kind *AI provider*.
 
 ## Settings
 

@@ -1,7 +1,7 @@
 """Ollama for Marvin: self-hosted models as an AI provider plugin.
 
-One entry point in ``marvin.ai_providers``: ``ollama``. It replaces Marvin core's built-in provider of
-the same slug and reads the same setting (``OLLAMA_BASE_URL``) or a workspace's own base URL.
+One entry point in ``marvin.ai_providers``: ``ollama``. It reads ``OLLAMA_BASE_URL`` or a workspace's own
+base URL.
 """
 
 from marvin_integration_sdk.ai import AIProviderPlugin
