@@ -177,8 +177,10 @@ class OllamaProvider(AIProvider):
         )
 
     def complete(self, messages: list[Message], model: str, options: CompletionOptions | None = None) -> CompletionResult:
-        opts = options or CompletionOptions()
-        data = self._chat(model, self._to_api_messages(messages), opts)
+        return self._complete(messages, model, options)
+
+    def _complete(self, messages: list[Message], model: str, options: CompletionOptions | None, fmt: dict | None = None) -> CompletionResult:
+        data = self._chat(model, self._to_api_messages(messages), options or CompletionOptions(), fmt=fmt)
         msg = data.get("message", {})
         usage = data.get("prompt_eval_count", 0), data.get("eval_count", 0)
         return CompletionResult(
@@ -191,10 +193,12 @@ class OllamaProvider(AIProvider):
         )
 
     def complete_structured(self, messages: list[Message], model: str, output_schema: dict, options: CompletionOptions | None = None) -> dict:
-        opts = options or CompletionOptions()
-        data = self._chat(model, self._to_api_messages(messages), opts, fmt=output_schema)
-        content = data.get("message", {}).get("content", "{}")
-        return json.loads(content)
+        return self.execute_operation(messages, model, output_schema, options)[0]
+
+    def execute_operation(self, messages, model, output_schema, options=None):
+        """Operations send the schema as ``format``, so Ollama holds the model to it."""
+        result = self._complete(messages, model, options, fmt=output_schema)
+        return json.loads(result.content or "{}"), result
 
     def embed(self, texts: list[str], model: str) -> list[list[float]]:
         out: list[list[float]] = []

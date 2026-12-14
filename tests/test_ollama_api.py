@@ -135,3 +135,22 @@ def test_a_failed_pull_raises(provider, server):
 def test_test_connection_counts_models(provider, server):
     server.reply_models(["llama3.2", "qwen2.5"])
     assert provider.test_connection() == (True, "Connected — 2 models available")
+
+
+def test_an_operation_sends_the_schema_and_the_check_sends_the_same(provider, server):
+    schema = {"type": "object", "properties": {"summary": {"type": "string"}}}
+    server.reply_text(json.dumps({"summary": "ok"}), prompt_tokens=30, completion_tokens=5)
+    parsed, result = provider.execute_operation([Message("user", "Sum up.")], "m", schema)
+    operation = server.last_json()
+    assert operation["format"] == schema
+    assert parsed == {"summary": "ok"} and (result.prompt_tokens, result.completion_tokens) == (30, 5)
+
+    server.reply_text(json.dumps({"summary": "ok"}))
+    provider.complete_structured([Message("user", "Sum up.")], "m", schema)
+    assert server.last_json() == operation
+
+
+def test_an_operation_whose_answer_is_not_json_fails(provider, server):
+    server.reply_text("Sure! Here you go.")
+    with pytest.raises(ValueError):
+        provider.execute_operation([Message("user", "Sum up.")], "m", {"type": "object"})
