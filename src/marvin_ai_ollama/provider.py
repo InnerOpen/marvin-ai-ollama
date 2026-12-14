@@ -186,9 +186,6 @@ class OllamaProvider(AIProvider):
             raw=data,
         )
 
-    def complete_structured(self, messages: list[Message], model: str, output_schema: dict, options: CompletionOptions | None = None) -> dict:
-        return self.execute_operation(messages, model, output_schema, options)[0]
-
     def execute_operation(self, messages, model, output_schema, options=None):
         """Operations send the schema as ``format``, so Ollama holds the model to it."""
         result = self._complete(messages, model, options, fmt=output_schema)
@@ -242,10 +239,3 @@ class OllamaProvider(AIProvider):
                     raise RuntimeError(update["error"])
                 if on_progress:
                     on_progress(update)
-
-    def test_connection(self) -> tuple[bool, str]:
-        try:
-            models = self.list_models()
-            return True, f"Connected — {len(models)} models available"
-        except Exception as e:  # noqa: BLE001 — reported to the admin, never raised
-            return False, str(e)
