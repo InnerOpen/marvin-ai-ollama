@@ -28,7 +28,7 @@ def test_it_translates_a_tool_round_trip():
         Message(role="assistant", content="", tool_calls=[ToolCall(id="call_0", name="get_entry", arguments={"slug": "about"})]),
         Message(role="tool", content='{"title":"About"}', tool_call_id="call_0"),
     ]
-    api = OllamaProvider()._to_api_tool_messages(messages)
+    api = OllamaProvider()._to_api_messages(messages)
     # Ollama assistant tool_calls: function.arguments is an OBJECT (not a JSON string); the id is echoed
     assert api[0]["tool_calls"][0] == {"id": "call_0", "function": {"name": "get_entry", "arguments": {"slug": "about"}}}
     # the tool result is a plain role="tool" message pointing at its call
@@ -36,7 +36,7 @@ def test_it_translates_a_tool_round_trip():
 
 
 def test_a_tool_result_without_a_call_id_is_a_plain_tool_message():
-    assert OllamaProvider()._to_api_tool_messages([Message(role="tool", content="x")]) == [{"role": "tool", "content": "x"}]
+    assert OllamaProvider()._to_api_messages([Message(role="tool", content="x")]) == [{"role": "tool", "content": "x"}]
 
 
 def test_complete_with_tools_synthesizes_ids():

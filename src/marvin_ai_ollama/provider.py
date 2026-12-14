@@ -21,6 +21,14 @@ from marvin_integration_sdk.ai import (
 DEFAULT_BASE_URL = "http://localhost:11434"
 
 
+def _error_detail(resp: httpx.Response) -> str:
+    """Ollama's own words from an error response."""
+    try:
+        return (resp.json().get("error") or "").strip() or resp.text.strip()
+    except Exception:  # noqa: BLE001 — a non-JSON error body falls back to its text
+        return resp.text.strip()
+
+
 class OllamaProvider(AIProvider):
     provider_type = "ollama"
     logo = "logo.svg"  # the Ollama mark: Marvin shows it beside the provider's name
@@ -54,28 +62,14 @@ class OllamaProvider(AIProvider):
         self._http = http_client or httpx
 
     def _to_api_messages(self, messages: list[Message]) -> list[dict]:
-        """Ollama carries images in a separate `images` list (base64) alongside text content."""
-        out: list[dict] = []
-        for m in messages:
-            if isinstance(m.content, str):
-                out.append({"role": m.role, "content": m.content})
-                continue
-            text = " ".join(str(p) for p in m.content if not isinstance(p, ImagePart))
-            images = [p.data for p in m.content if isinstance(p, ImagePart)]
-            msg: dict = {"role": m.role, "content": text}
-            if images:
-                msg["images"] = images
-            out.append(msg)
-        return out
+        """Messages in Ollama's native /api/chat shape, the tool-calling round-trip included.
 
-    def _to_api_tool_messages(self, messages: list[Message]) -> list[dict]:
-        """Render the tool-calling round-trip into Ollama's native /api/chat shape.
-
-        Ollama carries tool calls as `message.tool_calls[].function.{name,arguments}` (arguments an
-        OBJECT, not a JSON string) and tool results as plain role="tool" messages. Older Ollama servers
-        have no call ids; newer ones return one per call. We echo the id back (`id` on the call,
-        `tool_call_id` on the result) so the model can pair them, and a server that doesn't know the
-        fields ignores them. (Differs from core, which sent neither; needed by the SDK's contract.)
+        Images go in a separate `images` list (base64) alongside the text. Ollama carries tool calls as
+        `message.tool_calls[].function.{name,arguments}` (arguments an OBJECT, not a JSON string) and tool
+        results as plain role="tool" messages. Older Ollama servers have no call ids; newer ones return one
+        per call. We echo the id back (`id` on the call, `tool_call_id` on the result) so the model can pair
+        them, and a server that doesn't know the fields ignores them. (Differs from core, which sent
+        neither; needed by the SDK's contract.)
         """
         out: list[dict] = []
         for m in messages:
@@ -84,17 +78,19 @@ class OllamaProvider(AIProvider):
                 msg: dict = {"role": "tool", "content": content}
                 if m.tool_call_id:
                     msg["tool_call_id"] = m.tool_call_id
-                out.append(msg)
             elif m.role == "assistant" and m.tool_calls:
-                out.append(
-                    {
-                        "role": "assistant",
-                        "content": m.content if isinstance(m.content, str) else "",
-                        "tool_calls": [{"id": tc.id, "function": {"name": tc.name, "arguments": tc.arguments}} for tc in m.tool_calls],
-                    }
-                )
+                msg = {
+                    "role": "assistant",
+                    "content": m.content if isinstance(m.content, str) else "",
+                    "tool_calls": [{"id": tc.id, "function": {"name": tc.name, "arguments": tc.arguments}} for tc in m.tool_calls],
+                }
+            elif isinstance(m.content, str):
+                msg = {"role": m.role, "content": m.content}
             else:
-                out.extend(self._to_api_messages([m]))
+                msg = {"role": m.role, "content": " ".join(str(p) for p in m.content if not isinstance(p, ImagePart))}
+                if images := [p.data for p in m.content if isinstance(p, ImagePart)]:
+                    msg["images"] = images
+            out.append(msg)
         return out
 
     def _chat(
@@ -126,10 +122,7 @@ class OllamaProvider(AIProvider):
         HTTP 400 `"<model> does not support tools"`, which surfaces to the user as a bare
         "400 Bad Request". Point them at a tool-capable model instead.
         """
-        try:
-            detail = (resp.json().get("error") or "").strip() or resp.text.strip()
-        except Exception:  # noqa: BLE001 — a non-JSON error body falls back to its text
-            detail = resp.text.strip()
+        detail = _error_detail(resp)
         if resp.status_code == 400 and had_tools and "does not support tools" in detail.lower():
             return RuntimeError(
                 f"The Ollama model '{model}' can't use tools, which the agent requires. "
@@ -150,7 +143,7 @@ class OllamaProvider(AIProvider):
         # interface parity and ignored.
         opts = options or CompletionOptions()
         api_tools = [{"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.input_schema}} for t in tools]
-        data = self._chat(model, self._to_api_tool_messages(messages), opts, tools=api_tools)
+        data = self._chat(model, self._to_api_messages(messages), opts, tools=api_tools)
         msg = data.get("message", {})
 
         tool_calls: list[ToolCall] = []
@@ -214,10 +207,7 @@ class OllamaProvider(AIProvider):
     def _embed_error(resp: httpx.Response, model: str) -> Exception:
         """Unwrap Ollama's embed error (raise_for_status hides it). The common one: the embedding
         model isn't pulled — Ollama returns 404 `"model ... not found, try pulling it first"`."""
-        try:
-            detail = (resp.json().get("error") or "").strip() or resp.text.strip()
-        except Exception:  # noqa: BLE001 — a non-JSON error body falls back to its text
-            detail = resp.text.strip()
+        detail = _error_detail(resp)
         if "not found" in detail.lower():
             return RuntimeError(
                 f"The Ollama embedding model '{model}' isn't pulled. Run `ollama pull {model}` "
