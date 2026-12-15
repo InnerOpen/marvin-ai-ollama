@@ -1,6 +1,6 @@
 [project]
 name = "marvin-ai-ollama"
-version = "0.3.1"
+version = "0.4.0"
 description = "Ollama for Marvin: self-hosted models (chat, tools, structured output, embeddings, model pulls) as an AI provider plugin."
 readme = "README.md"
 requires-python = ">=3.11"
